@@ -1,0 +1,54 @@
+name: Route Shared Rides CI (analyze, test, debug build)
+
+# ROUTE-BASED SHARED RIDES (driver / M5). Runs on the feature branch only.
+# Analyze + full test suite + an UNSIGNED debug APK build to prove the app
+# compiles. It deliberately does NOT sign, release, or publish anything (no
+# keystore secrets, no GitHub Release, no store upload).
+on:
+  push:
+    branches: [ "feature/route-based-shared-rides" ]
+  workflow_dispatch:
+
+# Least privilege: read the repo and upload a CI artifact only.
+permissions:
+  contents: read
+
+jobs:
+  analyze-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.0"
+          channel: "stable"
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Static analysis (errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Tests
+        run: flutter test
+      # Firebase config (NOT a signing key) — the Google Services Gradle plugin
+      # requires google-services.json for any Android build, debug included.
+      # Reuses the repo's existing secret; the build stays unsigned (debug keystore).
+      - name: Write google-services.json (Firebase config)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is not set; cannot run the Android debug build."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+      - name: Debug build (unsigned; proves it compiles, not for release)
+        run: flutter build apk --debug
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver-route-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn

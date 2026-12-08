@@ -16,6 +16,13 @@ class SharedTripPassenger {
   // first passenger before dispatch carries no pooled window).
   final bool isPendingOffer;
   final int? offerSecondsRemaining;
+  // ROUTE-BASED SHARED RIDES: the passenger's designated boarding/alighting stop
+  // on the fixed route. Null for flexible rides. Backend: driverCurrentTrip
+  // pickup_stop / dropoff_stop {id,name,sequence} (commit 520a5b3).
+  final String? pickupStopName;
+  final int? pickupStopSequence;
+  final String? dropoffStopName;
+  final int? dropoffStopSequence;
 
   SharedTripPassenger({
     required this.id,
@@ -30,6 +37,10 @@ class SharedTripPassenger {
     this.passengerFare = 0,
     this.isPendingOffer = false,
     this.offerSecondsRemaining,
+    this.pickupStopName,
+    this.pickupStopSequence,
+    this.dropoffStopName,
+    this.dropoffStopSequence,
   });
 
   static int _i(dynamic v, [int d = 0]) =>
@@ -53,8 +64,21 @@ class SharedTripPassenger {
       offerSecondsRemaining: json["offer_seconds_remaining"] == null
           ? null
           : _i(json["offer_seconds_remaining"]),
+      pickupStopName:
+          json["pickup_stop"] is Map ? json["pickup_stop"]["name"]?.toString() : null,
+      pickupStopSequence: json["pickup_stop"] is Map && json["pickup_stop"]["sequence"] != null
+          ? _i(json["pickup_stop"]["sequence"])
+          : null,
+      dropoffStopName:
+          json["dropoff_stop"] is Map ? json["dropoff_stop"]["name"]?.toString() : null,
+      dropoffStopSequence: json["dropoff_stop"] is Map && json["dropoff_stop"]["sequence"] != null
+          ? _i(json["dropoff_stop"]["sequence"])
+          : null,
     );
   }
+
+  /// This passenger boards/alights at designated route stops (vs free pickup).
+  bool get hasRouteStops => pickupStopName != null || dropoffStopName != null;
 
   bool get isOnboard => status == "onboard";
   bool get isDropped => status == "dropped";
@@ -73,6 +97,10 @@ class DriverSharedTrip {
   final int maxSeats;
   final int seatsTaken;
   final List<SharedTripPassenger> passengers;
+  // ROUTE-BASED SHARED RIDES: the fixed route this trip serves (null for flexible).
+  final int? sharedRouteId;
+  final String? routeName;
+  final String? routeCode;
 
   DriverSharedTrip({
     required this.id,
@@ -80,6 +108,9 @@ class DriverSharedTrip {
     this.maxSeats = 0,
     this.seatsTaken = 0,
     this.passengers = const [],
+    this.sharedRouteId,
+    this.routeName,
+    this.routeCode,
   });
 
   factory DriverSharedTrip.fromResponse(Map<String, dynamic> json) {
@@ -92,14 +123,22 @@ class DriverSharedTrip {
             .map((e) => SharedTripPassenger.fromJson(Map<String, dynamic>.from(e)))
             .toList()
         : <SharedTripPassenger>[];
+    final route = trip["route"] is Map ? Map<String, dynamic>.from(trip["route"]) : null;
     return DriverSharedTrip(
       id: SharedTripPassenger._i(trip["id"]),
       status: (trip["status"] ?? "pending").toString(),
       maxSeats: SharedTripPassenger._i(trip["max_seats"]),
       seatsTaken: SharedTripPassenger._i(trip["seats_taken"]),
       passengers: list,
+      sharedRouteId: trip["shared_route_id"] == null
+          ? null
+          : SharedTripPassenger._i(trip["shared_route_id"]),
+      routeName: route?["name"]?.toString(),
+      routeCode: route?["code"]?.toString(),
     );
   }
+
+  bool get isRouteBased => sharedRouteId != null;
 
   List<SharedTripPassenger> get activePassengers =>
       passengers.where((p) => p.isActive).toList();

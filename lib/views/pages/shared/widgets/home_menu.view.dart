@@ -10,6 +10,7 @@ import 'package:fuodz/views/pages/profile/legal.page.dart';
 import 'package:fuodz/views/pages/profile/support.page.dart';
 import 'package:fuodz/views/pages/profile/widget/document_request.view.dart';
 import 'package:fuodz/views/pages/profile/widget/driver_type.switch.dart';
+import 'package:fuodz/views/pages/shared/widgets/my_routes_menu_entry.dart';
 import 'package:fuodz/views/pages/vehicle/vehicles.page.dart';
 import 'package:fuodz/widgets/cards/profile.card.dart';
 import 'package:fuodz/widgets/menu_item.dart';
@@ -49,6 +50,10 @@ class HomeMenuView extends StatelessWidget {
                     topDivider: true,
                   ),
                 ),
+
+                //route-based shared rides: self-gating (renders nothing unless
+                //routes are enabled server-side)
+                const MyRoutesMenuEntry(),
                 //
                 // orders
                 MenuItem(

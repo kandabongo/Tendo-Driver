@@ -14,6 +14,11 @@ class SharedTripOffer {
   final double? destLatitude;
   final double? destLongitude;
   final int passengers;
+  // ROUTE-BASED SHARED RIDES: identity of the fixed route this offer belongs to.
+  // Null for a flexible (non-route) offer. Backend: driverOffers (commit 520a5b3).
+  final int? sharedRouteId;
+  final String? routeName;
+  final String? routeCode;
 
   SharedTripOffer({
     required this.offerId,
@@ -27,6 +32,9 @@ class SharedTripOffer {
     this.destLatitude,
     this.destLongitude,
     this.passengers = 0,
+    this.sharedRouteId,
+    this.routeName,
+    this.routeCode,
   });
 
   static int _int(dynamic v, [int fallback = 0]) {
@@ -57,8 +65,15 @@ class SharedTripOffer {
       destLatitude: _doubleOrNull(json["dest_latitude"]),
       destLongitude: _doubleOrNull(json["dest_longitude"]),
       passengers: _int(json["passengers"]),
+      sharedRouteId:
+          json["shared_route_id"] == null ? null : _int(json["shared_route_id"]),
+      routeName: json["route"] is Map ? json["route"]["name"]?.toString() : null,
+      routeCode: json["route"] is Map ? json["route"]["code"]?.toString() : null,
     );
   }
+
+  /// Whether this offer is for an admin-managed fixed route (vs flexible pooling).
+  bool get isRouteBased => sharedRouteId != null;
 
   /// Live seconds left, preferring the authoritative `expires_at` when present
   /// (so a delayed push still shows the correct remaining time), else the

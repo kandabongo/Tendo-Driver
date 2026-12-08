@@ -59,6 +59,9 @@ class Api {
   //Shared Rides (driver; feature-gated server-side, disabled by default)
   static const sharedRideCurrentTrip = "/taxi/shared/trip/current";
   static const sharedRideOffers = "/taxi/shared/offers"; // incoming offers for this driver
+  // Route-based Shared Rides: routes assigned to this driver (admin-assigned,
+  // view-only; gated server-side by the routes flag).
+  static const sharedDriverRoutes = "/taxi/shared/driver/routes";
   static const sharedRideTrip = "/taxi/shared/trip"; // /{id}/accept|decline
   static const sharedRidePassenger =
       "/taxi/shared/passenger"; // /{id}/start|complete

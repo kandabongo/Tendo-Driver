@@ -27,7 +27,12 @@ class SharedTripPage extends StatelessWidget {
       builder: (context, model, child) {
         return Scaffold(
           appBar: AppBar(
-            title: Text("Shared Trip".tr()),
+            title: Text(
+              // ROUTE-BASED: show the fixed route name when this is a route trip.
+              (model.trip?.isRouteBased ?? false)
+                  ? (model.trip?.routeName ?? "Shared Route".tr())
+                  : "Shared Trip".tr(),
+            ),
             actions: [
               if (model.hasTrip)
                 TextButton.icon(
@@ -291,6 +296,11 @@ class SharedTripPage extends StatelessWidget {
     final icon = pickup ? Icons.my_location : Icons.location_on;
     final label = pickup ? "Pickup".tr() : "Drop-off".tr();
     final hasCoords = lat != null && lng != null;
+    // ROUTE-BASED: prefer the passenger's designated stop name over raw coords.
+    final stopName = pickup ? p.pickupStopName : p.dropoffStopName;
+    final display = (stopName != null && stopName.isNotEmpty)
+        ? stopName
+        : (!hasCoords ? "-" : "${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}");
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -300,9 +310,7 @@ class SharedTripPage extends StatelessWidget {
           Text("$label: ", style: const TextStyle(color: Colors.grey)),
           Expanded(
             child: Text(
-              !hasCoords
-                  ? "-"
-                  : "${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}",
+              display,
               style: const TextStyle(fontSize: 12),
             ),
           ),

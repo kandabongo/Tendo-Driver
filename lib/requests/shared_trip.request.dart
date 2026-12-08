@@ -1,5 +1,6 @@
 import 'package:fuodz/constants/api.dart';
 import 'package:fuodz/models/api_response.dart';
+import 'package:fuodz/models/driver_route.dart';
 import 'package:fuodz/models/shared_trip.dart';
 import 'package:fuodz/models/shared_trip_offer.dart';
 import 'package:fuodz/services/http.service.dart';
@@ -39,6 +40,48 @@ class SharedTripRequest extends HttpService {
   Future<ApiResponse> acceptTrip(int tripId) async {
     return ApiResponse.fromResponse(
         await post("${Api.sharedRideTrip}/$tripId/accept", {}));
+  }
+
+  /// ROUTE-BASED SHARED RIDES — the fixed routes THIS driver is assigned to serve
+  /// (admin-assigned, view-only). The backend scopes to the authed driver and
+  /// gates on the routes flag; when off it returns {routesEnabled:false,routes:[]},
+  /// so this degrades to an empty list rather than throwing.
+  Future<List<DriverRoute>> assignedRoutes() async {
+    final apiResult = await get(Api.sharedDriverRoutes);
+    final apiResponse = ApiResponse.fromResponse(apiResult);
+    if (apiResponse.body is Map) {
+      final body = Map<String, dynamic>.from(apiResponse.body);
+      if (body["routesEnabled"] == false || body["enabled"] == false) {
+        return [];
+      }
+      final list = (body["routes"] as List?) ?? [];
+      return list
+          .map((e) => DriverRoute.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    return [];
+  }
+
+  /// Whether the route layer is enabled for this driver session (both backend
+  /// flags on and the driver endpoint returns a genuine routes payload).
+  Future<bool> routesEnabled() async {
+    try {
+      final apiResult = await get(Api.sharedDriverRoutes);
+      return routesEnabledFrom(ApiResponse.fromResponse(apiResult).body);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Pure, side-effect-free gate parser (unit-testable without a network call).
+  /// Routes are usable ONLY when both backend gates are on, which the driver
+  /// endpoint signals by returning a genuine {routes:[...]} payload with neither
+  /// gate reporting itself off.
+  static bool routesEnabledFrom(dynamic body) {
+    if (body is! Map) return false;
+    if (body["enabled"] == false) return false; // parent Shared Rides off
+    if (body["routesEnabled"] == false) return false; // routes gate off
+    return body["routes"] is List;
   }
 
   /// Driver ACCEPTS a pooled passenger offered onto an already-active trip

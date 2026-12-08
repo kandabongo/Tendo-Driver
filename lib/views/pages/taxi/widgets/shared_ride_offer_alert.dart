@@ -92,6 +92,12 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // ROUTE-BASED: show the fixed route this offer belongs to.
+                      if (offer.isRouteBased) ...[
+                        _row(Icons.alt_route, "Route".tr(),
+                            offer.routeName ?? "#${offer.sharedRouteId}"),
+                        const SizedBox(height: 10),
+                      ],
                       _row(Icons.my_location, "Pickup".tr(),
                           _coord(offer.originLatitude, offer.originLongitude)),
                       const SizedBox(height: 10),
