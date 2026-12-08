@@ -6,7 +6,10 @@ import 'package:dio/dio.dart';
 import 'constants/app_languages.dart';
 
 // Enter your API Keys here
-  // Gemini key removed - rotated in Google AI Studio
+  // Gemini key removed - rotated in Google AI Studio. Kept as an empty constant
+  // (like the siblings below) so this standalone dev script still analyzes; an
+  // empty key simply means the Gemini agent is unavailable.
+const String geminiApiKey = "";
 const String openAiApiKey = "";
 const String anthropicApiKey = "";
 
