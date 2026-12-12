@@ -1,4 +1,9 @@
-name: Build Release APK
+name: Build Release APK + AAB
+# Reusable signed release build for the Tendo Driver app.
+# Produces BOTH a signed release APK and a signed release Android App Bundle
+# from the same source commit and version, verifies each signature, confirms
+# the application id / version code, and uploads four clearly-named artifacts.
+# Does NOT publish to Google Play.
 on:
   workflow_dispatch:
     inputs:
@@ -17,12 +22,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Build the explicitly requested ref when dispatched, otherwise the
-          # triggering commit. No shallow-clone truncation of the ref.
+          # triggering commit — so both outputs come from one known commit.
           ref: ${{ github.event.inputs.build_ref || github.sha }}
       - name: Resolve built commit SHA
         id: meta
-        # The actual commit that was checked out — used so the release tag
-        # points to exactly what was built, not the default branch.
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -42,32 +45,55 @@ jobs:
         env:
           KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
         run: printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
-      - name: Write google-services.json
+      - name: Write google-services.json (production Firebase)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
       - name: Install dependencies
         run: flutter pub get
-      - name: Run Shared Rides Dart tests
+      - name: Run Dart tests
         run: flutter test
+      # Production API URL is the compiled default (no --dart-define override),
+      # so --release builds point at production, not staging.
       - name: Build release APK
         run: flutter build apk --release
       - name: Build release App Bundle
         run: flutter build appbundle --release
-      - name: Show signing fingerprint of the AAB
-        run: keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | grep -E "SHA1|SHA256|Owner" | tee -a $GITHUB_STEP_SUMMARY
-      - name: Publish signed APK as a Release (one-tap phone install)
+      - name: Locate Android build-tools
+        id: sdk
+        run: |
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          echo "buildtools=$BT" >> "$GITHUB_OUTPUT"
+          echo "Using build-tools: $BT"
+      - name: Verify APK signature (apksigner)
+        run: |
+          echo "## Driver APK signature" >> "$GITHUB_STEP_SUMMARY"
+          "${{ steps.sdk.outputs.buildtools }}/apksigner" verify --verbose --print-certs \
+            build/app/outputs/flutter-apk/app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify AAB signature (jarsigner + keytool)
+        run: |
+          echo "## Driver AAB signature" >> "$GITHUB_STEP_SUMMARY"
+          jarsigner -verify -verbose:summary -certs \
+            build/app/outputs/bundle/release/app-release.aab | tee -a "$GITHUB_STEP_SUMMARY"
+          keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab \
+            | grep -E "SHA1|SHA256|Owner" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Confirm application id and version code
+        run: |
+          echo "## Driver identity (built commit ${{ steps.meta.outputs.sha }})" >> "$GITHUB_STEP_SUMMARY"
+          "${{ steps.sdk.outputs.buildtools }}/aapt2" dump badging \
+            build/app/outputs/flutter-apk/app-release.apk \
+            | grep -E "package: name|versionCode|versionName|sdkVersion|targetSdkVersion" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish signed artifacts as a GitHub Release (phone install; NOT Google Play)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: shared-rides-driver-${{ github.run_number }}
-          name: Driver app - Shared Rides dispatch (build ${{ github.run_number }})
-          # Point the tag at the exact commit that was built (see Resolve step),
-          # instead of letting the action default to the repo's default branch.
+          tag_name: release-driver-${{ github.run_number }}
+          name: Driver release (build ${{ github.run_number }})
           target_commitish: ${{ steps.meta.outputs.sha }}
           body: |
-            Signed release build of the Tendo Driver app with Shared Rides driver dispatch
-            (incoming offer, server-driven countdown, accept/decline, resume).
-            Install over the current app (same signing key - no uninstall, keeps login).
+            Signed release build of the Tendo Driver app (APK + AAB) from commit
+            ${{ steps.meta.outputs.sha }}. Production Firebase + production API URL.
+            Not published to Google Play.
           files: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
