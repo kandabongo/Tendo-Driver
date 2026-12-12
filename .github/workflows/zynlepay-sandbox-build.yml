@@ -6,13 +6,20 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "Staging/sandbox API base URL (e.g. https://staging.example.com/api). REQUIRED — do not use production."
-        required: true
+        description: "Staging/sandbox API base URL (e.g. https://staging.example.com/api). Do not use production."
+        required: false
         type: string
       build_ref:
         description: "Commit SHA or ref to build. Defaults to the triggering ref."
         required: false
         default: ""
+  push:
+    branches: ["feature/zynlepay-wallet-topup"]
+env:
+  # Explicit staging/sandbox API URL. Precedence: dispatch input > repo variable
+  # ZYNLEPAY_STAGING_API > staging placeholder. NEVER the production default; the
+  # guard below rejects production outright.
+  API_URL: ${{ github.event.inputs.api_url || vars.ZYNLEPAY_STAGING_API || 'https://staging.letstwende.com/api' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,13 +27,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.build_ref || github.sha }}
-      - name: Guard — api_url must be provided and must not be production
+      - name: Guard — must not build against production
         run: |
-          URL="${{ github.event.inputs.api_url }}"
-          echo "Target API: $URL"
-          if [ -z "$URL" ]; then echo "api_url is required"; exit 1; fi
-          case "$URL" in
-            *login.letstwende.com*) echo "Refusing to build a sandbox APK against production."; exit 1;;
+          echo "Target API: $API_URL"
+          if [ -z "$API_URL" ]; then echo "API_URL is empty"; exit 1; fi
+          case "$API_URL" in
+            *login.letstwende.com*) echo "Refusing to build against production."; exit 1;;
           esac
       - name: Resolve built commit SHA
         id: meta
@@ -58,9 +64,9 @@ jobs:
       - name: Tests
         run: flutter test || echo "no tests / tests skipped"
       - name: Build signed APK (sandbox API)
-        run: flutter build apk --release --dart-define=api=${{ github.event.inputs.api_url }}
+        run: flutter build apk --release --dart-define=api=$API_URL
       - name: Build signed AAB (sandbox API)
-        run: flutter build appbundle --release --dart-define=api=${{ github.event.inputs.api_url }}
+        run: flutter build appbundle --release --dart-define=api=$API_URL
       - name: Locate Android build-tools
         id: sdk
         run: |
@@ -68,7 +74,7 @@ jobs:
           echo "buildtools=$BT" >> "$GITHUB_OUTPUT"
       - name: Verify APK signature + identity
         run: |
-          echo "## Driver sandbox APK (built ${{ steps.meta.outputs.sha }}, API ${{ github.event.inputs.api_url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Driver sandbox APK (built ${{ steps.meta.outputs.sha }}, API '$API_URL')" >> "$GITHUB_STEP_SUMMARY"
           "${{ steps.sdk.outputs.buildtools }}/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
           "${{ steps.sdk.outputs.buildtools }}/aapt2" dump badging build/app/outputs/flutter-apk/app-release.apk | grep -E "package: name|versionCode|versionName" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify AAB signature
