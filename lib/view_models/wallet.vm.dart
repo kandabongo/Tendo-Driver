@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localize_and_translate/localize_and_translate.dart';
 import 'package:fuodz/models/wallet.dart';
 import 'package:fuodz/models/wallet_transaction.dart';
 import 'package:fuodz/requests/wallet.request.dart';
