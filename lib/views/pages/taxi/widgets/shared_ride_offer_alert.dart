@@ -12,8 +12,12 @@ import 'package:stacked/stacked.dart';
 /// a pooled trip. All values are server-provided; the countdown is driven by the
 /// backend's expiry. Pops with the shared_trip_id on accept, null otherwise.
 class SharedRideOfferAlert extends StatefulWidget {
-  const SharedRideOfferAlert(this.offer, {Key? key}) : super(key: key);
+  const SharedRideOfferAlert(this.offer, {Key? key, this.onAccepted})
+      : super(key: key);
   final SharedTripOffer offer;
+
+  /// Receives the shared_trip_id on a successful accept (see SharedOfferViewModel).
+  final ValueChanged<int>? onAccepted;
 
   @override
   State<SharedRideOfferAlert> createState() => _SharedRideOfferAlertState();
@@ -25,7 +29,7 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
   @override
   void initState() {
     super.initState();
-    vm = SharedOfferViewModel(widget.offer, context);
+    vm = SharedOfferViewModel(widget.offer, context, onAccepted: widget.onAccepted);
     WidgetsBinding.instance.addPostFrameCallback((_) => vm.initialise());
   }
 

@@ -74,16 +74,24 @@ class SharedOfferService with WidgetsBindingObserver {
 
     _showing = true;
     _handledOfferIds.add(offer.offerId); // dedupe duplicate/delayed pushes
+    int? acceptedTripId;
     final result = await showModalBottomSheet(
       isDismissible: false,
       enableDrag: false,
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (_) => SharedRideOfferAlert(offer),
+      builder: (_) => SharedRideOfferAlert(
+        offer,
+        onAccepted: (tripId) => acceptedTripId = tripId,
+      ),
     );
     _showing = false;
 
-    if (result is int) {
+    // The accept callback is authoritative: if the sheet was removed in place
+    // (another route was above it) no pop result arrives, but the backend has
+    // already assigned the trip, so the Shared Trip page must still open.
+    final tripId = result is int ? result : acceptedTripId;
+    if (tripId != null) {
       final ctx = AppService().navigatorKey.currentContext;
       if (ctx != null) {
         Navigator.of(ctx).push(

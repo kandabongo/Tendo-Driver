@@ -6,7 +6,7 @@ name: Route Shared Rides CI (analyze, test, debug build)
 # keystore secrets, no GitHub Release, no store upload).
 on:
   push:
-    branches: [ "feature/route-based-shared-rides" ]
+    branches: [ "feature/route-based-shared-rides", "feature/shared-rides-pilot-fixes" ]
   workflow_dispatch:
 
 # Least privilege: read the repo and upload a CI artifact only.
