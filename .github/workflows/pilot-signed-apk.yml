@@ -95,7 +95,14 @@ jobs:
           set -e
           APK=build/app/outputs/flutter-apk/app-release.apk; AAB=build/app/outputs/bundle/release/app-release.aab
           APKSIGNER="$(find "$ANDROID_SDK_ROOT"/build-tools -name apksigner | sort -V | tail -1)"
-          A=$("$APKSIGNER" verify --print-certs "$APK" | grep -i "Signer #1 certificate SHA-256" | awk '{print $NF}' | tr -d ':' | tr a-f A-F)
+          echo "--- raw apksigner --print-certs output ---"
+          "$APKSIGNER" verify --print-certs --verbose "$APK" 2>&1 | grep -iE "signer|certificate|verified|scheme" | head -30
+          A=$("$APKSIGNER" verify --print-certs "$APK" 2>&1 | grep -iE "certificate SHA-256 digest" | head -1 | awk '{print $NF}' | tr -d ':' | tr a-f A-F)
+          if [ -z "$A" ]; then
+            # Fallback: read the signing cert straight from the APK's signature block
+            A=$(keytool -printcert -jarfile "$APK" 2>/dev/null | grep -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr a-f A-F)
+            echo "(APK cert read via keytool fallback)"
+          fi
           B=$(keytool -printcert -jarfile "$AAB" | grep -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr a-f A-F)
           echo "APK cert SHA-256: $A"; echo "AAB cert SHA-256: $B"
           test -n "$A" && test "$A" = "$B" || { echo "::error::APK/AAB signing certificates differ"; exit 1; }
