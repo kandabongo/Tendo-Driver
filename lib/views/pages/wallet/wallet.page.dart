@@ -81,6 +81,31 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver {
                   shapeRadius: 12,
                   elevation: .8,
                 ).wFull(context),
+                12.heightBox,
+
+                // Mobile Money (ZynlePay) Top Up
+                CustomButton(
+                  loading: vm.isBusy,
+                  title: "Mobile Money Top-Up".tr(),
+                  icon: Icons.smartphone,
+                  iconColor: Colors.white,
+                  color: AppColor.primaryColor,
+                  onPressed: vm.showZynlePayTopUp,
+                  shapeRadius: 12,
+                  elevation: .8,
+                ).wFull(context),
+                if (vm.zynlepayProcessing) ...[
+                  12.heightBox,
+                  HStack([
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    8.widthBox,
+                    vm.zynlepayStatusMessage.text.make().expand(),
+                  ]),
+                ],
                 24.heightBox,
 
                 // Transactions Section

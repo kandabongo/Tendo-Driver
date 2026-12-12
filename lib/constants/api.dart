@@ -43,6 +43,9 @@ class Api {
   //wallet
   static const walletBalance = "/wallet/balance";
   static const walletTopUp = "/wallet/topup";
+  // ZynlePay mobile-money wallet top-ups
+  static const zynlepayInitiate = "/zynlepay/initiate";
+  static const zynlepayStatus = "/zynlepay/status"; // append /{reference}
   static const walletTransactions = "/wallet/transactions";
   static const transferWalletBalance = "/wallet/transfer";
 
