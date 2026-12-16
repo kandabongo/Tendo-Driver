@@ -19,8 +19,38 @@ const String kSharedOfferPortName = 'tendo_shared_offer_port';
 /// FCM data `type` for a shared offer push (set by NotifyDriverOfOfferJob).
 const String kSharedOfferPushType = 'shared_trip_offer';
 
+/// FCM data `type` for a passenger pooled onto the driver's ACTIVE trip
+/// (set by NotifyDriverOfPooledPassengerJob).
+const String kPooledPassengerPushType = 'shared_passenger_offer';
+
 bool isSharedOfferPush(Map? data) =>
     data != null && "${data['type']}" == kSharedOfferPushType;
+
+bool isPooledPassengerPush(Map? data) =>
+    data != null && "${data['type']}" == kPooledPassengerPushType;
+
+/// Pooled-passenger ringing: given the ids already rung for and the ids
+/// pending right now, decide whether to start or stop the alert.
+/// Rings once per NEW pending passenger; stops as soon as none is pending.
+class PooledRingDecision {
+  final bool start;
+  final bool stop;
+  final Set<int> rung;
+  const PooledRingDecision(this.start, this.stop, this.rung);
+}
+
+PooledRingDecision decidePooledRing({
+  required Set<int> alreadyRung,
+  required Set<int> pendingNow,
+  required bool ringing,
+}) {
+  final fresh = pendingNow.difference(alreadyRung);
+  // Forget ids that are no longer pending so a re-offer can ring again.
+  final rung = {...alreadyRung.intersection(pendingNow), ...fresh};
+  if (fresh.isNotEmpty) return PooledRingDecision(true, false, rung);
+  if (pendingNow.isEmpty && ringing) return PooledRingDecision(false, true, rung);
+  return PooledRingDecision(false, false, rung);
+}
 
 enum SharedOfferAlertMode {
   /// App is on screen: show the offer sheet (it loops the alert sound).

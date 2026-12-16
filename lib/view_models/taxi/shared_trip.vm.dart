@@ -1,3 +1,4 @@
+import 'package:fuodz/services/shared_offer.service.dart';
 import 'package:fuodz/extensions/shared_api_response.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -94,6 +95,15 @@ class SharedTripViewModel extends MyBaseViewModel {
   // Poll the active trip so a passenger pooled on mid-journey (a new offer)
   // surfaces live even without a push. Stopped on dispose.
   Timer? _pollTimer;
+  StreamSubscription<void>? _pooledNudgeSub;
+
+  /// Tell the alert service which pooled passengers await a decision, so it
+  /// rings for a new one and goes quiet once none is pending.
+  void _reportPendingOffers() {
+    if (_disposed) return;
+    SharedOfferService()
+        .pooledOffersChanged(pendingOffers.map((p) => p.id).toSet());
+  }
 
   bool isPassengerBusy(int id) => _busyPassengers.contains(id);
 
@@ -138,6 +148,10 @@ class SharedTripViewModel extends MyBaseViewModel {
       if (_disposed || !hasTrip) return;
       _refreshTripSilently();
     });
+    // A pooled-passenger push reloads at once instead of waiting for the poll.
+    _pooledNudgeSub ??= SharedOfferService().pooledNudges.listen((_) {
+      if (!_disposed) _refreshTripSilently();
+    });
   }
 
   /// A quiet reload (no spinner) used by the poll so the UI doesn't flicker.
@@ -146,6 +160,7 @@ class SharedTripViewModel extends MyBaseViewModel {
       final latest = await _request.currentTrip();
       if (_disposed) return;
       trip = latest;
+      _reportPendingOffers();
       _rebuildStopsAndMarkers();
       await _rebuildAllMarkers();
       if (!_disposed) notifyListeners();
@@ -178,6 +193,7 @@ class SharedTripViewModel extends MyBaseViewModel {
     }
     if (_disposed) return;
     setBusy(false);
+    _reportPendingOffers();
     _rebuildStopsAndMarkers();
     await _rebuildAllMarkers();
     if (_disposed) return;
@@ -202,6 +218,8 @@ class SharedTripViewModel extends MyBaseViewModel {
     _disposed = true;
     _locStream?.cancel();
     _pollTimer?.cancel();
+    _pooledNudgeSub?.cancel();
+    SharedOfferService().pooledOffersChanged(const {}); // stop any ringing
     mapController = null;
     super.dispose();
   }

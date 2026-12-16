@@ -67,18 +67,86 @@ class SharedOfferService with WidgetsBindingObserver {
       _bridgePort.sendPort,
       kSharedOfferPortName,
     );
-    _bridgePort.listen((_) => refresh());
+    _bridgePort.listen((msg) {
+      if (msg == kPooledPassengerPushType) {
+        _onPooledPush();
+      } else {
+        refresh();
+      }
+    });
     _bridgeListening = true;
   }
 
   /// Called from the FCM background isolate. Returns true if the main isolate
   /// was alive and has been nudged.
   static bool forwardFromBackground(Map? data) {
-    if (!isSharedOfferPush(data)) return false;
+    final String type;
+    if (isSharedOfferPush(data)) {
+      type = kSharedOfferPushType;
+    } else if (isPooledPassengerPush(data)) {
+      type = kPooledPassengerPushType;
+    } else {
+      return false;
+    }
     final port = IsolateNameServer.lookupPortByName(kSharedOfferPortName);
     if (port == null) return false;
-    port.send(kSharedOfferPushType);
+    port.send(type);
     return true;
+  }
+
+  // ---- pooled passenger joining an ACTIVE trip ---------------------------
+  // The Shared Trip page shows these inline (Accept / Decline). It listens to
+  // [pooledNudges] to reload immediately, and reports what is pending via
+  // [pooledOffersChanged] so the alert rings until the driver decides.
+  final StreamController<void> _pooledNudges = StreamController.broadcast();
+  Stream<void> get pooledNudges => _pooledNudges.stream;
+  Set<int> _rungPooled = {};
+  bool _pooledRinging = false;
+  Timer? _pooledRingCap;
+
+  Future<void> _onPooledPush() async {
+    if (!AppTaxiSettings.sharedRidesEnabled) return;
+    _pooledNudges.add(null); // trip page reloads -> reports pending -> rings
+    if (!_appInForeground && Platform.isAndroid) {
+      var overlay = false;
+      try {
+        overlay = await FlutterOverlayWindow.isActive();
+      } catch (_) {}
+      if (overlay) BgLauncher.bringAppToForeground();
+    }
+    // Ring now even if the page reload is slow; the page stops it when the
+    // passenger is accepted, declined or the offer lapses.
+    _startPooledRing();
+  }
+
+  /// Called by the Shared Trip page after every load with the ids of pooled
+  /// passengers awaiting this driver's decision.
+  void pooledOffersChanged(Set<int> pendingIds) {
+    final d = decidePooledRing(
+      alreadyRung: _rungPooled,
+      pendingNow: pendingIds,
+      ringing: _pooledRinging,
+    );
+    _rungPooled = d.rung;
+    if (d.start) _startPooledRing();
+    if (d.stop) _stopPooledRing();
+  }
+
+  void _startPooledRing() {
+    if (_showing) return; // an offer sheet already owns the alert sound
+    if (!_pooledRinging) AppService().playNotificationSound();
+    _pooledRinging = true;
+    _pooledRingCap?.cancel();
+    // Safety cap: never ring forever if the page is gone.
+    _pooledRingCap = Timer(const Duration(seconds: 60), _stopPooledRing);
+  }
+
+  void _stopPooledRing() {
+    _pooledRingCap?.cancel();
+    _pooledRingCap = null;
+    if (!_pooledRinging) return;
+    _pooledRinging = false;
+    AppService().stopNotificationSound();
   }
 
   @override
@@ -93,6 +161,8 @@ class SharedOfferService with WidgetsBindingObserver {
     if (data == null) return;
     if (isSharedOfferPush(data)) {
       refresh();
+    } else if (isPooledPassengerPush(data)) {
+      _onPooledPush();
     }
   }
 

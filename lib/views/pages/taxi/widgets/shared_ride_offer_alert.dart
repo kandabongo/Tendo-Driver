@@ -1,5 +1,6 @@
 import 'package:circular_countdown_timer/circular_countdown_timer.dart';
 import 'package:flutter/material.dart';
+import 'package:fuodz/views/pages/taxi/widgets/shared_ui_style.dart';
 import 'package:fuodz/constants/app_colors.dart';
 import 'package:fuodz/models/shared_trip_offer.dart';
 import 'package:fuodz/view_models/taxi/shared_offer.vm.dart';
@@ -42,7 +43,7 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
         return SafeArea(
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: SharedUi.surface(context),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Column(
@@ -127,7 +128,8 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
                       : Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton(
+                              child: ElevatedButton(
+                                style: SharedUi.filled(SharedUi.danger),
                                 onPressed: () => vm.decline(),
                                 child: Text("Decline".tr()),
                               ),
@@ -135,6 +137,7 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: ElevatedButton(
+                                style: SharedUi.filled(SharedUi.accept),
                                 onPressed: () => vm.accept(),
                                 child: Text("Accept".tr()),
                               ),
@@ -153,11 +156,13 @@ class _SharedRideOfferAlertState extends State<SharedRideOfferAlert> {
   Widget _row(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: Colors.grey),
+        Icon(icon, size: 18, color: SharedUi.mutedText(context)),
         const SizedBox(width: 8),
-        Text("$label: ", style: const TextStyle(color: Colors.grey)),
+        Text("$label: ", style: TextStyle(color: SharedUi.mutedText(context))),
         Expanded(
-          child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          child: Text(value,
+              style: TextStyle(
+                  fontWeight: FontWeight.w600, color: SharedUi.text(context))),
         ),
       ],
     );

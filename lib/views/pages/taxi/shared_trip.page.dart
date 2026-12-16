@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:fuodz/constants/app_colors.dart';
+import 'package:fuodz/views/pages/taxi/widgets/shared_ui_style.dart';
 import 'package:fuodz/models/shared_trip.dart';
 import 'package:fuodz/view_models/taxi/shared_trip.vm.dart';
 import 'package:fuodz/widgets/busy_indicator.dart';
@@ -27,6 +29,9 @@ class SharedTripPage extends StatelessWidget {
       builder: (context, model, child) {
         return Scaffold(
           appBar: AppBar(
+            backgroundColor: AppColor.primaryColor,
+            foregroundColor: Colors.white,
+            iconTheme: const IconThemeData(color: Colors.white),
             title: Text(
               // ROUTE-BASED: show the fixed route name when this is a route trip.
               (model.trip?.isRouteBased ?? false)
@@ -38,9 +43,10 @@ class SharedTripPage extends StatelessWidget {
                 TextButton.icon(
                   onPressed: model.cancelling ? null : () => model.cancelTrip(),
                   icon: const Icon(Icons.close_rounded,
-                      color: Colors.red, size: 18),
+                      color: Colors.white, size: 18),
                   label: Text("Cancel".tr(),
-                      style: const TextStyle(color: Colors.red)),
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w700)),
                 ),
             ],
           ),
@@ -159,6 +165,7 @@ class SharedTripPage extends StatelessWidget {
     final busy = model.isPassengerBusy(p.id);
     final order = model.orderedStops.indexWhere((s) => s.passengerId == p.id);
     return Card(
+      color: SharedUi.surface(context),
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -179,7 +186,9 @@ class SharedTripPage extends StatelessWidget {
                 Expanded(
                   child: Text(
                     p.passengerName ?? "Passenger".tr(),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: SharedUi.text(context)),
                   ),
                 ),
                 _statusChip(p),
@@ -217,9 +226,9 @@ class SharedTripPage extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
+            child: ElevatedButton.icon(
               onPressed: busy ? null : () => model.declinePassenger(p),
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+              style: SharedUi.filled(SharedUi.danger),
               icon: const Icon(Icons.close_rounded, size: 18),
               label: Text("Decline".tr()),
             ),
@@ -227,6 +236,7 @@ class SharedTripPage extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: ElevatedButton.icon(
+              style: SharedUi.filled(SharedUi.accept),
               onPressed: busy ? null : () => model.acceptPassenger(p),
               icon: busy
                   ? spinner
@@ -257,6 +267,7 @@ class SharedTripPage extends StatelessWidget {
     // Onboard — in transit → Complete.
     if (p.isOnboard) {
       return ElevatedButton.icon(
+        style: SharedUi.filled(SharedUi.accept),
         onPressed: busy ? null : () => model.completePassenger(p),
         icon: busy ? spinner : const Icon(Icons.flag_rounded, size: 18),
         label: Text("Complete journey".tr()),
@@ -266,13 +277,15 @@ class SharedTripPage extends StatelessWidget {
     // En route → Arrived (client step) → Start (onboard).
     if (p.isEnRoute) {
       if (!model.isArrived(p.id)) {
-        return OutlinedButton.icon(
+        return ElevatedButton.icon(
+          style: SharedUi.filled(SharedUi.action),
           onPressed: busy ? null : () => model.markArrived(p),
           icon: const Icon(Icons.pin_drop_rounded, size: 18),
           label: Text("Arrived at pickup".tr()),
         );
       }
       return ElevatedButton.icon(
+        style: SharedUi.filled(SharedUi.accept),
         onPressed: busy ? null : () => model.startPassenger(p),
         icon: busy ? spinner : const Icon(Icons.play_arrow_rounded, size: 18),
         label: Text("Start journey (passenger onboard)".tr()),
@@ -280,7 +293,8 @@ class SharedTripPage extends StatelessWidget {
     }
 
     // Accepted / offered — not yet moving → En route.
-    return OutlinedButton.icon(
+    return ElevatedButton.icon(
+      style: SharedUi.filled(SharedUi.action),
       onPressed: busy ? null : () => model.enRoutePassenger(p),
       icon: busy ? spinner : const Icon(Icons.navigation_rounded, size: 18),
       label: Text("En route to pickup".tr()),
@@ -305,13 +319,13 @@ class SharedTripPage extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: Colors.grey),
+          Icon(icon, size: 16, color: SharedUi.mutedText(context)),
           const SizedBox(width: 6),
-          Text("$label: ", style: const TextStyle(color: Colors.grey)),
+          Text("$label: ", style: TextStyle(color: SharedUi.mutedText(context))),
           Expanded(
             child: Text(
               display,
-              style: const TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13, color: SharedUi.text(context)),
             ),
           ),
           if (hasCoords && !p.isDropped)
@@ -319,7 +333,8 @@ class SharedTripPage extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
-              icon: const Icon(Icons.navigation_outlined, size: 18),
+              icon: Icon(Icons.navigation_outlined,
+                  size: 20, color: SharedUi.text(context)),
               onPressed: () => model.navigateTo(SharedStop(
                 passengerId: p.id,
                 type: pickup ? "pickup" : "dropoff",

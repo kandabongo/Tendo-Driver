@@ -38,4 +38,50 @@ void main() {
       expect(isSharedOfferPush(null), isFalse);
     });
   });
+
+  group('isPooledPassengerPush', () {
+    test('matches the pooled-passenger push type only', () {
+      expect(isPooledPassengerPush({'type': 'shared_passenger_offer'}), isTrue);
+      expect(isPooledPassengerPush({'type': 'shared_trip_offer'}), isFalse);
+      expect(isPooledPassengerPush(null), isFalse);
+    });
+  });
+
+  group('decidePooledRing', () {
+    test('a new pending passenger starts the ring', () {
+      final d = decidePooledRing(
+          alreadyRung: {}, pendingNow: {7}, ringing: false);
+      expect(d.start, isTrue);
+      expect(d.stop, isFalse);
+      expect(d.rung, {7});
+    });
+
+    test('the same passenger on the next poll does not restart it', () {
+      final d = decidePooledRing(
+          alreadyRung: {7}, pendingNow: {7}, ringing: true);
+      expect(d.start, isFalse);
+      expect(d.stop, isFalse);
+    });
+
+    test('accepted/declined/expired (none pending) stops the ring', () {
+      final d = decidePooledRing(
+          alreadyRung: {7}, pendingNow: {}, ringing: true);
+      expect(d.stop, isTrue);
+      expect(d.rung, isEmpty);
+    });
+
+    test('a second passenger while one is pending rings again', () {
+      final d = decidePooledRing(
+          alreadyRung: {7}, pendingNow: {7, 9}, ringing: false);
+      expect(d.start, isTrue);
+      expect(d.rung, {7, 9});
+    });
+
+    test('nothing pending and not ringing is a no-op', () {
+      final d = decidePooledRing(
+          alreadyRung: {}, pendingNow: {}, ringing: false);
+      expect(d.start, isFalse);
+      expect(d.stop, isFalse);
+    });
+  });
 }
