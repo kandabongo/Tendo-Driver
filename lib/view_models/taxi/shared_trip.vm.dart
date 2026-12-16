@@ -5,7 +5,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:fuodz/constants/app_images.dart';
+import 'package:fuodz/extensions/dynamic.dart';
+import 'package:fuodz/constants/app_strings.dart';
+import 'package:fuodz/models/order.dart';
 import 'package:fuodz/models/shared_trip.dart';
+import 'package:fuodz/requests/order.request.dart';
+import 'package:fuodz/utils/shared_fare_collect.dart';
 import 'package:fuodz/requests/shared_trip.request.dart';
 import 'package:fuodz/services/alert.service.dart';
 import 'package:fuodz/services/location.service.dart';
@@ -99,6 +104,55 @@ class SharedTripViewModel extends MyBaseViewModel {
 
   /// Tell the alert service which pooled passengers await a decision, so it
   /// rings for a new one and goes quiet once none is pending.
+  // ---- fare to collect -----------------------------------------------------
+  // The trip payload carries the fare but not the payment method, so each
+  // passenger's order is loaded (existing GET /orders/{id}, as private rides
+  // use) to tell the driver whether to collect cash or that it is prepaid.
+  final Map<int, Order> _orders = {};
+  final Map<int, DateTime> _orderFetchedAt = {};
+  final Set<int> _orderLoading = {};
+
+  FareToCollect fareFor(SharedTripPassenger p) {
+    final o = p.orderId == null ? null : _orders[p.orderId!];
+    return fareToCollect(
+      passengerFare: p.passengerFare,
+      orderTotal: o?.total,
+      paymentMethodSlug: o?.paymentMethod?.slug,
+      paymentMethodName: o?.paymentMethod?.name,
+      paymentStatus: o?.paymentStatus,
+    );
+  }
+
+  String money(double amount) =>
+      "${AppStrings.currencySymbol} ${amount.toStringAsFixed(2)}".currencyFormat();
+
+  Future<void> _loadOrders({bool force = false}) async {
+    for (final p in passengers) {
+      final id = p.orderId;
+      if (id == null || p.isDropped || _orderLoading.contains(id)) continue;
+      final cached = _orders[id];
+      final fetched = _orderFetchedAt[id];
+      // Re-check unsettled online payments at most every 30s; cash/paid once.
+      final settled = cached != null &&
+          fareFor(p).kind != CollectKind.pendingOnline &&
+          fareFor(p).kind != CollectKind.unknown;
+      if (!force && cached != null && (settled ||
+          (fetched != null && DateTime.now().difference(fetched).inSeconds < 30))) {
+        continue;
+      }
+      _orderLoading.add(id);
+      try {
+        _orders[id] = await OrderRequest().getOrderDetails(id: id);
+        _orderFetchedAt[id] = DateTime.now();
+      } catch (_) {
+        // keep the last known state; the fare still shows from the trip data
+      }
+      _orderLoading.remove(id);
+      if (_disposed) return;
+      notifyListeners();
+    }
+  }
+
   void _reportPendingOffers() {
     if (_disposed) return;
     SharedOfferService()
@@ -161,6 +215,7 @@ class SharedTripViewModel extends MyBaseViewModel {
       if (_disposed) return;
       trip = latest;
       _reportPendingOffers();
+      _loadOrders();
       _rebuildStopsAndMarkers();
       await _rebuildAllMarkers();
       if (!_disposed) notifyListeners();
@@ -194,6 +249,7 @@ class SharedTripViewModel extends MyBaseViewModel {
     if (_disposed) return;
     setBusy(false);
     _reportPendingOffers();
+    _loadOrders();
     _rebuildStopsAndMarkers();
     await _rebuildAllMarkers();
     if (_disposed) return;
@@ -403,6 +459,39 @@ class SharedTripViewModel extends MyBaseViewModel {
 
   Future<void> completePassenger(SharedTripPassenger p) async {
     if (isPassengerBusy(p.id)) return;
+    // Refresh payment state first, then make the driver confirm the money.
+    await _loadOrders(force: true);
+    final fare = fareFor(p);
+    final name = p.passengerName ?? "the passenger".tr();
+    final String text;
+    switch (fare.kind) {
+      case CollectKind.cash:
+        text = "${'Collect'.tr()} ${money(fare.amount)} ${'cash from'.tr()} $name "
+            "${'before completing this journey.'.tr()}";
+        break;
+      case CollectKind.paid:
+        text = "${'Already paid'.tr()} (${fare.methodName ?? 'online'.tr()}). "
+            "${'Do NOT collect cash from'.tr()} $name.";
+        break;
+      case CollectKind.pendingOnline:
+        text = "${'Payment by'.tr()} ${fare.methodName ?? 'online'.tr()} "
+            "${'is not confirmed yet'.tr()} (${money(fare.amount)}). "
+            "${'Ask'.tr()} $name ${'to complete the payment in the app before you finish.'.tr()}";
+        break;
+      case CollectKind.unknown:
+        text = "${'Fare'.tr()}: ${money(fare.amount)}. "
+            "${'Payment details could not be loaded — confirm with'.tr()} $name.";
+        break;
+    }
+    final ok = await AlertService.showConfirm(
+      title: "Complete journey?".tr(),
+      text: text,
+      confirmBtnText: fare.kind == CollectKind.cash
+          ? "Cash collected".tr()
+          : "Complete".tr(),
+      cancelBtnText: "Not yet".tr(),
+    );
+    if (!ok) return;
     _busyPassengers.add(p.id);
     notifyListeners();
     try {

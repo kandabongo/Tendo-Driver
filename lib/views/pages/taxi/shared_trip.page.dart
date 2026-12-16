@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fuodz/constants/app_colors.dart';
 import 'package:fuodz/views/pages/taxi/widgets/shared_ui_style.dart';
 import 'package:fuodz/models/shared_trip.dart';
+import 'package:fuodz/utils/shared_fare_collect.dart';
 import 'package:fuodz/view_models/taxi/shared_trip.vm.dart';
 import 'package:fuodz/widgets/busy_indicator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -209,6 +210,10 @@ class SharedTripPage extends StatelessWidget {
             const SizedBox(height: 8),
             _point(context, model, p, pickup: true),
             _point(context, model, p, pickup: false),
+            if (!p.isDropped) ...[
+              const SizedBox(height: 8),
+              _fareBox(context, model, p),
+            ],
             const SizedBox(height: 10),
             _actions(context, model, p, busy),
           ],
@@ -298,6 +303,71 @@ class SharedTripPage extends StatelessWidget {
       onPressed: busy ? null : () => model.enRoutePassenger(p),
       icon: busy ? spinner : const Icon(Icons.navigation_rounded, size: 18),
       label: Text("En route to pickup".tr()),
+    );
+  }
+
+  /// How much this passenger pays and whether the driver collects it in cash.
+  Widget _fareBox(
+      BuildContext context, SharedTripViewModel model, SharedTripPassenger p) {
+    final fare = model.fareFor(p);
+    final amount = model.money(fare.amount);
+    final method = fare.methodName;
+    late final Color colour;
+    late final IconData icon;
+    late final String headline;
+    String? detail;
+    switch (fare.kind) {
+      case CollectKind.cash:
+        colour = SharedUi.accept;
+        icon = Icons.payments_rounded;
+        headline = "${'Collect'.tr()} $amount ${'cash'.tr()}";
+        break;
+      case CollectKind.paid:
+        colour = SharedUi.action;
+        icon = Icons.verified_rounded;
+        headline = "${'Paid'.tr()} $amount";
+        detail = "${method ?? 'Online'.tr()} — ${'do not collect cash'.tr()}";
+        break;
+      case CollectKind.pendingOnline:
+        colour = Colors.orange.shade800;
+        icon = Icons.hourglass_top_rounded;
+        headline = "${'Fare'.tr()} $amount";
+        detail = "${method ?? 'Online'.tr()} — ${'payment not confirmed yet'.tr()}";
+        break;
+      case CollectKind.unknown:
+        colour = SharedUi.disabledBg;
+        icon = Icons.receipt_long_rounded;
+        headline = "${'Fare'.tr()} $amount";
+        detail = "Loading payment method…".tr();
+        break;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colour,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.white, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(headline,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800)),
+                if (detail != null)
+                  Text(detail,
+                      style: const TextStyle(color: Colors.white, fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
