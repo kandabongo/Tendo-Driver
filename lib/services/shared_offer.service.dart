@@ -1,4 +1,16 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui';
+
+import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:bg_launcher/bg_launcher.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:fuodz/constants/app_colors.dart';
+import 'package:fuodz/services/notification.service.dart';
+import 'package:fuodz/services/shared_offer_alert.dart';
+import 'package:localize_and_translate/localize_and_translate.dart';
 import 'package:fuodz/constants/app_taxi_settings.dart';
 import 'package:fuodz/models/shared_trip_offer.dart';
 import 'package:fuodz/requests/shared_trip.request.dart';
@@ -23,11 +35,50 @@ class SharedOfferService with WidgetsBindingObserver {
   bool _observing = false;
   final Set<int> _handledOfferIds = {};
 
-  /// Register the resume listener (idempotent). Call once at startup.
+  /// Register the resume listener, the background-push bridge and the
+  /// online fallback poll (all idempotent). Call once at startup.
   void start() {
     if (_observing) return;
     WidgetsBinding.instance.addObserver(this);
     _observing = true;
+    _listenForBackgroundPushes();
+    _pollTimer ??= Timer.periodic(_pollEvery, (_) {
+      // Fallback for a delayed/dropped push (battery savers): only while the
+      // driver is online, and never while an offer is already on screen.
+      if (AppService().driverIsOnline) refresh();
+    });
+  }
+
+  static const Duration _pollEvery = Duration(seconds: 15);
+  static const int _ringNotificationId = 4711;
+  Timer? _pollTimer;
+  Timer? _ringTimer;
+  bool _refreshing = false;
+  final ReceivePort _bridgePort = ReceivePort();
+  bool _bridgeListening = false;
+
+  /// The FCM background handler runs in its own isolate; it forwards a
+  /// shared-offer push to this port so the live app can react (ring / come
+  /// to the front) exactly as it does for private ride requests.
+  void _listenForBackgroundPushes() {
+    if (_bridgeListening) return;
+    IsolateNameServer.removePortNameMapping(kSharedOfferPortName);
+    IsolateNameServer.registerPortWithName(
+      _bridgePort.sendPort,
+      kSharedOfferPortName,
+    );
+    _bridgePort.listen((_) => refresh());
+    _bridgeListening = true;
+  }
+
+  /// Called from the FCM background isolate. Returns true if the main isolate
+  /// was alive and has been nudged.
+  static bool forwardFromBackground(Map? data) {
+    if (!isSharedOfferPush(data)) return false;
+    final port = IsolateNameServer.lookupPortByName(kSharedOfferPortName);
+    if (port == null) return false;
+    port.send(kSharedOfferPushType);
+    return true;
   }
 
   @override
@@ -40,7 +91,7 @@ class SharedOfferService with WidgetsBindingObserver {
   /// A push arrived — if it's a shared-trip offer, re-fetch the authoritative list.
   void onPush(Map? data) {
     if (data == null) return;
-    if ("${data['type']}" == 'shared_trip_offer') {
+    if (isSharedOfferPush(data)) {
       refresh();
     }
   }
@@ -48,14 +99,18 @@ class SharedOfferService with WidgetsBindingObserver {
   /// Fetch the server's current offers and show the first live, unhandled one.
   Future<void> refresh() async {
     if (!AppTaxiSettings.sharedRidesEnabled) return; // feature-flag gated
-    if (_showing) return;
+    if (_showing || _refreshing) return;
+    _refreshing = true;
 
     List<SharedTripOffer> offers;
     try {
       offers = await _request.offers();
     } catch (_) {
-      return; // transient; app resume / next push will retry
+      _refreshing = false;
+      return; // transient; resume / next push / next poll will retry
     }
+    _refreshing = false;
+    if (_showing) return;
 
     SharedTripOffer? next;
     for (final o in offers) {
@@ -64,15 +119,89 @@ class SharedOfferService with WidgetsBindingObserver {
         break;
       }
     }
-    if (next == null) return;
-    await _present(next);
+    if (next == null) {
+      _stopRinging(); // offer gone (taken/expired) before the driver saw it
+      return;
+    }
+    await _alert(next);
+  }
+
+  bool get _appInForeground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  /// Surface the offer the same way private rides do.
+  Future<void> _alert(SharedTripOffer offer) async {
+    var canBringToFront = false;
+    if (!_appInForeground && Platform.isAndroid) {
+      try {
+        canBringToFront = await FlutterOverlayWindow.isActive();
+      } catch (_) {}
+    }
+    switch (decideSharedOfferAlert(
+      appInForeground: _appInForeground,
+      canBringToFront: canBringToFront,
+    )) {
+      case SharedOfferAlertMode.showSheet:
+        await _present(offer);
+        break;
+      case SharedOfferAlertMode.bringToFrontThenSheet:
+        BgLauncher.bringAppToForeground();
+        await _present(offer);
+        break;
+      case SharedOfferAlertMode.ringAndNotify:
+        _ringUntilSeen(offer);
+        break;
+    }
+  }
+
+  /// App can't come to the front: loop the alert and post a high-priority
+  /// notification until the driver opens the app (resume -> sheet) or the
+  /// offer expires. The offer is NOT marked handled, so it still shows.
+  void _ringUntilSeen(SharedTripOffer offer) {
+    if (_ringTimer != null) return; // already ringing for a live offer
+    AppService().playNotificationSound();
+    try {
+      AwesomeNotifications().createNotification(
+        content: NotificationContent(
+          id: _ringNotificationId,
+          channelKey:
+              NotificationService.newOrderNotificationChannel().channelKey!,
+          title: "New Shared Trip".tr(),
+          body: "Tap to view the shared trip offer".tr(),
+          backgroundColor: AppColor.primaryColorDark,
+          category: NotificationCategory.Call,
+          wakeUpScreen: true,
+          fullScreenIntent: true,
+          autoDismissible: true,
+        ),
+      );
+    } catch (_) {}
+    final secs = offer.remainingSeconds();
+    _ringTimer = Timer(Duration(seconds: secs > 0 ? secs : 1), _stopRinging);
+  }
+
+  void _stopRinging() {
+    if (_ringTimer == null) return;
+    _ringTimer?.cancel();
+    _ringTimer = null;
+    AppService().stopNotificationSound();
+    try {
+      AwesomeNotifications().dismiss(_ringNotificationId);
+    } catch (_) {}
   }
 
   Future<void> _present(SharedTripOffer offer) async {
+    if (_showing || _handledOfferIds.contains(offer.offerId)) return;
     final context = AppService().navigatorKey.currentContext;
     if (context == null) return;
 
     _showing = true;
+    // The sheet takes over the alert sound from here (it loops it itself).
+    _ringTimer?.cancel();
+    _ringTimer = null;
+    try {
+      AwesomeNotifications().dismiss(_ringNotificationId);
+    } catch (_) {}
     _handledOfferIds.add(offer.offerId); // dedupe duplicate/delayed pushes
     int? acceptedTripId;
     final result = await showModalBottomSheet(
