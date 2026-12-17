@@ -123,6 +123,10 @@ class SharedTripViewModel extends MyBaseViewModel {
     );
   }
 
+  /// True once this passenger's order details have been fetched at least once.
+  bool orderLoaded(SharedTripPassenger p) =>
+      p.orderId != null && _orders.containsKey(p.orderId!);
+
   String money(double amount) =>
       "${AppStrings.currencySymbol} ${amount.toStringAsFixed(2)}".currencyFormat();
 

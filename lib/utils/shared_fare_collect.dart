@@ -27,7 +27,11 @@ class FareToCollect {
   bool get mustCollect => kind == CollectKind.cash;
 }
 
-const _paidStatuses = {"successful", "success", "paid", "completed"};
+/// The backend's orders.payment_status enum is
+/// pending|request|review|failed|cancelled|successful. ONLY "successful" is a
+/// backend-confirmed payment; everything else (incl. request/review) is NOT
+/// settled and must never be shown as paid.
+const _paidStatuses = {"successful"};
 
 FareToCollect fareToCollect({
   required double passengerFare,

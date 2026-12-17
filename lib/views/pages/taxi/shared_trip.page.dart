@@ -338,7 +338,9 @@ class SharedTripPage extends StatelessWidget {
         colour = SharedUi.disabledBg;
         icon = Icons.receipt_long_rounded;
         headline = "${'Fare'.tr()} $amount";
-        detail = "Loading payment method…".tr();
+        detail = model.orderLoaded(p)
+            ? "Payment method unknown — confirm with the passenger".tr()
+            : "Loading payment method…".tr();
         break;
     }
     return Container(
