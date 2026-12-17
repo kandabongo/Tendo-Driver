@@ -14,8 +14,12 @@ on:
         description: "Exact commit SHA to build"
         required: true
         default: "bcccbe5816463bdcb982ec7e35c33676f10d9470"
+      draft_release:
+        description: "Also attach the plain .apk/.aab to a DRAFT GitHub release (visible to repo collaborators only; not published)"
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write  # only used by the optional draft-release step
 jobs:
   build-signed-apk:
     runs-on: ubuntu-latest
@@ -118,3 +122,21 @@ jobs:
             build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
+      - name: Optional - attach plain APK/AAB to a DRAFT release (not published)
+        if: ${{ github.event.inputs.draft_release == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VN=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          VC=$(grep '^version:' pubspec.yaml | sed 's/.*+//')
+          SHA=$(git rev-parse HEAD)
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Tendo-Driver-$VN-$VC.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/Tendo-Driver-$VN-$VC.aab"
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "draft-driver-$VN-$VC-${SHA:0:7}" --draft --target "$SHA" \
+            --title "Tendo Driver $VN ($VC) - DRAFT, not published" \
+            --notes "Signed build of $SHA. Draft only: visible to repository collaborators, not public, not on Play." \
+            dist/*
+          echo "Draft release created (collaborators only)." | tee -a $GITHUB_STEP_SUMMARY
