@@ -342,6 +342,12 @@ class SharedTripPage extends StatelessWidget {
             ? "Payment method unknown — confirm with the passenger".tr()
             : "Loading payment method…".tr();
         break;
+      case CollectKind.companyPaid:
+        colour = Colors.green.shade800;
+        icon = Icons.business_center_rounded;
+        headline = "Corporate — Company Paid".tr();
+        detail = "Do not collect cash.".tr();
+        break;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

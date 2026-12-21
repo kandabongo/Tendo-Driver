@@ -16,6 +16,7 @@ import 'package:localize_and_translate/localize_and_translate.dart';
 import 'package:measure_size/measure_size.dart';
 import 'package:stacked/stacked.dart';
 import 'package:velocity_x/velocity_x.dart';
+import 'package:fuodz/widgets/company_paid_badge.dart';
 
 class IncomingNewOrderAlert extends StatefulWidget {
   const IncomingNewOrderAlert(this.taxiViewModel, this.newTaxiOrder, {Key? key})
@@ -164,6 +165,8 @@ class _IncomingNewOrderAlertState extends State<IncomingNewOrderAlert> {
                         15.heightBox,
                       ]),
                     ),
+                    //company-paid Corporate trip: never collect from the passenger
+                    if (vm.newOrder.isCompanyPaid) const CompanyPaidBadge(),
                     //fee
                     HStack([
                       "Trip Fare".tr().text.medium.make().expand(),

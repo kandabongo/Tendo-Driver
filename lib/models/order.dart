@@ -14,6 +14,7 @@ import 'package:fuodz/models/taxi_order.dart';
 import 'package:fuodz/models/vendor.dart';
 import 'package:fuodz/models/order_product.dart';
 import 'package:fuodz/models/payment_method.dart';
+import 'package:fuodz/utils/shared_fare_collect.dart' as fare;
 import 'package:fuodz/models/user.dart';
 
 Order orderFromJson(String str) => Order.fromJson(json.decode(str));
@@ -31,6 +32,9 @@ class Order {
     required this.type,
     required this.status,
     required this.paymentStatus,
+    this.payerType,
+    this.collectCash,
+    this.paymentLabel,
     this.subTotal,
     this.discount,
     this.deliveryFee,
@@ -84,6 +88,10 @@ class Order {
   String type;
   String status;
   String paymentStatus;
+  // Server-computed payment markers (backend: payer_type, collect_cash, payment_label).
+  String? payerType;
+  bool? collectCash;
+  String? paymentLabel;
   double? subTotal;
   double? discount;
   double? deliveryFee;
@@ -151,6 +159,13 @@ class Order {
       status: json["status"] == null ? null : json["status"],
       paymentStatus:
           json["payment_status"] == null ? null : json["payment_status"],
+      payerType: json["payer_type"]?.toString(),
+      collectCash: json["collect_cash"] == null
+          ? null
+          : (json["collect_cash"] == true ||
+              json["collect_cash"].toString() == "1" ||
+              json["collect_cash"].toString().toLowerCase() == "true"),
+      paymentLabel: json["payment_label"]?.toString(),
       subTotal: json["sub_total"] == null
           ? null
           : double.parse(json["sub_total"].toString()),
@@ -265,6 +280,9 @@ class Order {
         "type": type,
         "status": status,
         "payment_status": paymentStatus,
+        "payer_type": payerType,
+        "collect_cash": collectCash,
+        "payment_label": paymentLabel,
         "sub_total": subTotal,
         "discount": discount,
         "delivery_fee": deliveryFee,
@@ -325,8 +343,18 @@ class Order {
     return status.contains("deliver") ? "completed" : status;
   }
 
+  /// Corporate trip paid by the passenger's company: the driver collects nothing.
+  bool get isCompanyPaid =>
+      fare.isCompanyPaid(payerType: payerType, paymentMethodSlug: paymentMethod?.slug);
+
+  /// What payment screens show; the company-paid wording always wins.
+  String get paymentDisplayLabel => isCompanyPaid
+      ? fare.kCompanyPaidLabel
+      : (paymentLabel ?? paymentMethod?.name ?? "");
+
   //
   bool get isUnpaid {
+    if (isCompanyPaid) return false;
     return ['pending', 'request', 'review'].contains(paymentStatus) &&
         !["wallet", "cash"].contains([paymentMethod?.slug]);
   }

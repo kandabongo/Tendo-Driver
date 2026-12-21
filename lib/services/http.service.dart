@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth.service.dart';
 import 'local_storage.service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class HttpService {
   String host = Api.baseUrl;
@@ -17,12 +18,27 @@ class HttpService {
   late Dio dio;
   late SharedPreferences prefs;
 
+  /// Build number of this app (versionCode). Sent so the backend only gives
+  /// company-paid Corporate trips to builds that show "Do not collect cash".
+  static String? _appBuild;
+  static Future<String> appBuild() async {
+    if (_appBuild != null) return _appBuild!;
+    try {
+      _appBuild = (await PackageInfo.fromPlatform()).buildNumber;
+    } catch (_) {
+      _appBuild = "";
+    }
+    return _appBuild!;
+  }
+
   Future<Map<String, String>> getHeaders() async {
     final userToken = await AuthServices.getAuthBearerToken();
     return {
       HttpHeaders.acceptHeader: "application/json",
       HttpHeaders.authorizationHeader: "Bearer $userToken",
       "lang": translator.activeLanguageCode,
+      "X-App-Name": "driver",
+      "X-App-Build": await appBuild(),
     };
   }
 

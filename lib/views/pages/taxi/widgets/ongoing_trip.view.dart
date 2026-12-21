@@ -17,6 +17,7 @@ import 'package:measure_size/measure_size.dart';
 import 'package:sliding_up_panel_plus/sliding_up_panel_plus.dart';
 import 'package:velocity_x/velocity_x.dart';
 import 'package:supercharged/supercharged.dart';
+import 'package:fuodz/widgets/company_paid_badge.dart';
 
 class OnGoingTripView extends StatelessWidget {
   const OnGoingTripView(this.vm, {Key? key}) : super(key: key);
@@ -77,6 +78,8 @@ class OnGoingTripView extends StatelessWidget {
                               ])
                               .make(),
                         ]),
+                        if (vm.onGoingOrderTrip?.isCompanyPaid == true)
+                          const CompanyPaidBadge(compact: true),
                         //
                         HStack([
                           //

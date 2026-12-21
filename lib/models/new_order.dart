@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fuodz/constants/app_strings.dart';
 import 'package:fuodz/services/location.service.dart';
 import 'package:georange/georange.dart';
+import 'package:fuodz/utils/shared_fare_collect.dart' as fare;
 
 NewOrder newOrderFromJson(String str) => NewOrder.fromJson(json.decode(str));
 
@@ -24,6 +25,8 @@ class NewOrder {
     required this.packageType,
     required this.expiresAt,
     this.docRef,
+    this.payerType,
+    this.paymentLabel,
   });
 
   String amount;
@@ -41,10 +44,18 @@ class NewOrder {
   String packageType;
   int expiresAt;
   String? docRef;
+  // Payment markers from the offer payload (backend DriverPaymentMarkers).
+  String? payerType;
+  String? paymentLabel;
+
+  /// Corporate trip paid by the passenger's company: show "do not collect cash".
+  bool get isCompanyPaid => fare.isCompanyPaid(payerType: payerType);
 
   factory NewOrder.fromJson(Map<String, dynamic> json, {bool clean = false}) {
     NewOrder model = NewOrder(
       amount: json["amount"] == null ? "" : json["amount"],
+      payerType: json["payer_type"]?.toString(),
+      paymentLabel: json["payment_label"]?.toString(),
       total: json["total"].toString(),
       tip: json["tip"]?.toString(),
       earthDistance:
@@ -114,6 +125,8 @@ class NewOrder {
 
   Map<String, dynamic> toJson() => {
     "amount": amount,
+    "payer_type": payerType,
+    "payment_label": paymentLabel,
     "total": total,
     "tip": tip,
     "earth_distance": earthDistance,

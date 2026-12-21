@@ -24,7 +24,9 @@ class OrderPaymentInfoView extends StatelessWidget {
                 //
                 "Payment Method".tr().text.gray500.medium.sm.make(),
                 //
-                "${vm.order.paymentMethod?.name.capitalized}"
+                (vm.order.isCompanyPaid
+                        ? vm.order.paymentDisplayLabel
+                        : "${vm.order.paymentMethod?.name.capitalized}")
                     .text
                     .medium
                     .xl

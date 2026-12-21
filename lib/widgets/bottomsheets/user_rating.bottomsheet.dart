@@ -13,6 +13,7 @@ import 'package:fuodz/widgets/buttons/custom_text_button.dart';
 import 'package:localize_and_translate/localize_and_translate.dart';
 import 'package:stacked/stacked.dart';
 import 'package:velocity_x/velocity_x.dart';
+import 'package:fuodz/widgets/company_paid_badge.dart';
 
 class UserRatingBottomSheet extends StatelessWidget {
   const UserRatingBottomSheet({
@@ -46,6 +47,7 @@ class UserRatingBottomSheet extends StatelessWidget {
                       .xl4
                       .bold
                       .makeCentered(),
+                  if (order.isCompanyPaid) const CompanyPaidBadge().px20(),
                   UiSpacer.divider().py(32),
 
                   //

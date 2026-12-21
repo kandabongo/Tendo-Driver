@@ -120,6 +120,7 @@ class SharedTripViewModel extends MyBaseViewModel {
       paymentMethodSlug: o?.paymentMethod?.slug,
       paymentMethodName: o?.paymentMethod?.name,
       paymentStatus: o?.paymentStatus,
+      payerType: o?.payerType,
     );
   }
 
@@ -485,6 +486,10 @@ class SharedTripViewModel extends MyBaseViewModel {
       case CollectKind.unknown:
         text = "${'Fare'.tr()}: ${money(fare.amount)}. "
             "${'Payment details could not be loaded — confirm with'.tr()} $name.";
+        break;
+      case CollectKind.companyPaid:
+        text = "${kCompanyPaidLabel.tr()} "
+            "${'Do NOT collect cash from'.tr()} $name.";
         break;
     }
     final ok = await AlertService.showConfirm(

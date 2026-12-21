@@ -16,7 +16,20 @@ enum CollectKind {
 
   /// Payment details not loaded yet.
   unknown,
+
+  /// Corporate trip paid by the passenger's company: NEVER collect anything
+  /// from the passenger, whatever the payment status says.
+  companyPaid,
 }
+
+/// The exact wording drivers must see on every company-paid (Corporate) trip.
+const String kCompanyPaidLabel = "Corporate — Company Paid. Do not collect cash.";
+
+/// True when the backend marks the order as paid by the passenger's company
+/// (`payer_type == "company"`), or the method is the server's corporate method.
+bool isCompanyPaid({String? payerType, String? paymentMethodSlug}) =>
+    (payerType ?? "").toLowerCase().trim() == "company" ||
+    (paymentMethodSlug ?? "").toLowerCase().trim() == "corporate";
 
 class FareToCollect {
   final CollectKind kind;
@@ -39,9 +52,14 @@ FareToCollect fareToCollect({
   String? paymentMethodSlug,
   String? paymentMethodName,
   String? paymentStatus,
+  String? payerType,
 }) {
   final amount =
       (orderTotal != null && orderTotal > 0) ? orderTotal : passengerFare;
+  // Company-paid first: it must win over every other rule (incl. "pending").
+  if (isCompanyPaid(payerType: payerType, paymentMethodSlug: paymentMethodSlug)) {
+    return FareToCollect(CollectKind.companyPaid, amount, kCompanyPaidLabel);
+  }
   final slug = (paymentMethodSlug ?? "").toLowerCase().trim();
   if (slug.isEmpty) {
     return FareToCollect(CollectKind.unknown, amount, paymentMethodName);
