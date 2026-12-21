@@ -5,6 +5,7 @@ import 'package:fuodz/services/location.service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:georange/georange.dart';
 import 'package:supercharged/supercharged.dart';
+import 'package:fuodz/utils/shared_fare_collect.dart' as fare;
 
 NewTaxiOrder newTaxiOrderFromJson(String str) =>
     NewTaxiOrder.fromJson(json.decode(str));
@@ -28,6 +29,8 @@ class NewTaxiOrder {
     this.amount = "0.00",
     this.total = "0.00",
     this.tip,
+    this.payerType,
+    this.paymentLabel,
   });
 
   Pickup? pickup;
@@ -45,6 +48,12 @@ class NewTaxiOrder {
   double? earthDistance;
   int? expiresAt;
   String? docRef;
+  // Payment markers from the offer payload (backend DriverPaymentMarkers).
+  String? payerType;
+  String? paymentLabel;
+
+  /// Corporate trip paid by the passenger's company: show "do not collect cash".
+  bool get isCompanyPaid => fare.isCompanyPaid(payerType: payerType);
 
   factory NewTaxiOrder.fromJson(Map<String, dynamic> json) {
     String amount = json["amount"] == null ? "" : json["amount"];
@@ -53,6 +62,8 @@ class NewTaxiOrder {
       amount: amount,
       total: json["total"] == null ? amount : json["total"].toString(),
       tip: json["tip"]?.toString(),
+      payerType: json["payer_type"]?.toString(),
+      paymentLabel: json["payment_label"]?.toString(),
       pickup: Pickup.fromJson(jsonDecode(json["pickup"])),
       status: json["status"].toString(),
       driverId: json["driver_id"].toString().toInt() ?? null,
@@ -127,6 +138,8 @@ class NewTaxiOrder {
     "amount": amount,
     "total": total,
     "tip": tip,
+    "payer_type": payerType,
+    "payment_label": paymentLabel,
   };
 
   //

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuodz/models/new_order.dart';
+import 'package:fuodz/models/new_taxi_order.dart';
 import 'package:fuodz/utils/shared_fare_collect.dart';
 
 /// Corporate (company-paid) trips: the driver must never be told to collect
@@ -51,5 +52,11 @@ void main() {
     expect(offer('company').isCompanyPaid, isTrue);
     expect(offer('customer').isCompanyPaid, isFalse);
     expect(offer(null).isCompanyPaid, isFalse);
+  });
+
+  test('new taxi offer (the taxi alert model) carries the company-paid marker', () {
+    expect(NewTaxiOrder(id: 1, payerType: 'company').isCompanyPaid, isTrue);
+    expect(NewTaxiOrder(id: 2, payerType: 'customer').isCompanyPaid, isFalse);
+    expect(NewTaxiOrder(id: 3).isCompanyPaid, isFalse);
   });
 }
