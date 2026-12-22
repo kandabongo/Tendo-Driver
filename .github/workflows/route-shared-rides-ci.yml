@@ -6,7 +6,7 @@ name: Route Shared Rides CI (analyze, test, debug build)
 # keystore secrets, no GitHub Release, no store upload).
 on:
   push:
-    branches: [ "feature/route-based-shared-rides", "feature/shared-rides-pilot-fixes", "security/**" ]
+    branches: [ "feature/route-based-shared-rides", "feature/shared-rides-pilot-fixes", "security/**", "feature/corporate-**" ]
   workflow_dispatch:
 
 # Least privilege: read the repo and upload a CI artifact only.
@@ -36,8 +36,8 @@ jobs:
       # requires google-services.json for any Android build, debug included.
       # Reuses the repo's existing secret; the build stays unsigned (debug keystore).
       - name: Write google-services.json (Firebase config)
-        # security/** branches: analyze + tests only; no APK is built or uploaded.
-        if: ${{ !startsWith(github.ref_name, 'security/') }}
+        # security/** and feature/corporate-** branches: analyze + tests only; no APK is built or uploaded.
+        if: ${{ !startsWith(github.ref_name, 'security/') && !startsWith(github.ref_name, 'feature/corporate-') }}
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -47,12 +47,12 @@ jobs:
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
       - name: Debug build (unsigned; proves it compiles, not for release)
-        # security/** branches: analyze + tests only; no APK is built or uploaded.
-        if: ${{ !startsWith(github.ref_name, 'security/') }}
+        # security/** and feature/corporate-** branches: analyze + tests only; no APK is built or uploaded.
+        if: ${{ !startsWith(github.ref_name, 'security/') && !startsWith(github.ref_name, 'feature/corporate-') }}
         run: flutter build apk --debug
       - name: Upload debug APK artifact
-        # security/** branches: analyze + tests only; no APK is built or uploaded.
-        if: ${{ !startsWith(github.ref_name, 'security/') }}
+        # security/** and feature/corporate-** branches: analyze + tests only; no APK is built or uploaded.
+        if: ${{ !startsWith(github.ref_name, 'security/') && !startsWith(github.ref_name, 'feature/corporate-') }}
         uses: actions/upload-artifact@v4
         with:
           name: driver-route-debug-apk
