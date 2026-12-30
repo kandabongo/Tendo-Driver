@@ -1,5 +1,5 @@
-name: Corporate release candidate - signed AAB (DRAFT, not published)
-# Builds the verified Corporate release commit 4449f1ccbd1b19eed6b418797359b3946bbe0ff7 with the repository's
+name: SendIt multi-order release candidate - signed AAB (DRAFT, not published)
+# Builds the verified Corporate release commit e2828b9d1c0539ada5cd2971833b05214057f006 with the repository's
 # existing release-signing secrets. Output: signed AAB + APK attached to a
 # DRAFT GitHub release (repository collaborators only). Nothing is sent to
 # Google Play. Triggered only by pushes to this ci/ branch.
@@ -12,9 +12,9 @@ jobs:
   release-candidate:
     runs-on: ubuntu-latest
     env:
-      BUILD_SHA: "4449f1ccbd1b19eed6b418797359b3946bbe0ff7"
+      BUILD_SHA: "e2828b9d1c0539ada5cd2971833b05214057f006"
       EXPECT_PKG: "com.tendo.driver"
-      EXPECT_VC: "114"
+      EXPECT_VC: "115"
       REF_TAG: "shared-rides-driver-44"
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
       - name: Commit is the verified Corporate release commit
         run: |
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
-          git branch -r --contains "$BUILD_SHA" | grep -q "origin/feature/corporate-transport-driver" || { echo "::error::commit not on feature/corporate-transport-driver"; exit 1; }
+          git branch -r --contains "$BUILD_SHA" | grep -q "origin/feature/sendit-multi-order-driver" || { echo "::error::commit not on feature/corporate-transport-driver"; exit 1; }
           if git merge-base --is-ancestor "$BUILD_SHA" origin/main; then echo "note: contained in main"; fi
           grep '^version:' pubspec.yaml | tee -a $GITHUB_STEP_SUMMARY
           grep -q "+$EXPECT_VC$" <(grep '^version:' pubspec.yaml) || { echo "::error::pubspec versionCode is not $EXPECT_VC"; exit 1; }
@@ -82,9 +82,9 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab "dist/Tendo-Driver-$VN-$EXPECT_VC.aab"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/Tendo-Driver-$VN-$EXPECT_VC.apk"
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt | tee -a $GITHUB_STEP_SUMMARY)
-          TAG="draft-corporate-driver-$VN-$EXPECT_VC-${BUILD_SHA:0:7}"
+          TAG="draft-sendit-driver-$VN-$EXPECT_VC-${BUILD_SHA:0:7}"
           gh release delete "$TAG" -y 2>/dev/null || true
           gh release create "$TAG" --draft --target "$BUILD_SHA" \
-            --title "Tendo Driver $VN ($EXPECT_VC) Corporate release candidate - DRAFT, not published" \
-            --notes "Signed build of $BUILD_SHA (feature/corporate-transport-driver). Signing cert SHA-256 $CERT, same as $REF_TAG. DRAFT: not public, not on Google Play. Upload to Play only after separate approval and after Play Console confirms versionCode $EXPECT_VC is unused." \
+            --title "Tendo Driver $VN ($EXPECT_VC) SendIt multi-order release candidate - DRAFT, not published" \
+            --notes "Signed build of $BUILD_SHA (feature/sendit-multi-order-driver). Signing cert SHA-256 $CERT, same as $REF_TAG. DRAFT: not public, not on Google Play. Upload to Play only after separate approval and after Play Console confirms versionCode $EXPECT_VC is unused." \
             dist/*
