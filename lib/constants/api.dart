@@ -34,6 +34,8 @@ class Api {
   static const verifyFirebaseOtp = "/otp/firebase/verify";
 
   static const orders = "/orders";
+  // SendIt multi-order: optimised route of the courier's active parcels
+  static const senditRoute = "/driver/sendit/route";
   static const orderStopVerification = "/package/order/stop/verify";
   static const chat = "/chat/notification";
 

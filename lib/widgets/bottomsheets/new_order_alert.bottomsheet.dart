@@ -1,3 +1,4 @@
+import 'package:fuodz/widgets/sendit/sendit_add_to_route_banner.dart';
 import 'package:circular_countdown_timer/circular_countdown_timer.dart';
 import 'package:flutter/material.dart';
 import 'package:fuodz/constants/app_colors.dart';
@@ -80,6 +81,8 @@ class _NewOrderAlertBottomSheetState extends State<NewOrderAlertBottomSheet> {
               onComplete: () => vm.countDownCompleted(started),
             ),
           ]),
+          // SendIt multi-order: this parcel joins the courier's current route.
+          if (widget.newOrder.multiOrder) SendItAddToRouteBanner(order: widget.newOrder),
           "Pickup Location".tr().text.medium.make(),
           "${widget.newOrder.pickup?.address} (${widget.newOrder.pickup?.distance}km)"
               .text

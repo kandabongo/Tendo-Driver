@@ -27,6 +27,9 @@ class NewOrder {
     this.docRef,
     this.payerType,
     this.paymentLabel,
+    this.multiOrder = false,
+    this.activeParcels = 0,
+    this.extraKm,
   });
 
   String amount;
@@ -47,6 +50,10 @@ class NewOrder {
   // Payment markers from the offer payload (backend DriverPaymentMarkers).
   String? payerType;
   String? paymentLabel;
+  // SendIt multi-order: this parcel would be added to the courier's current route.
+  bool multiOrder;
+  int activeParcels;
+  double? extraKm;
 
   /// Corporate trip paid by the passenger's company: show "do not collect cash".
   bool get isCompanyPaid => fare.isCompanyPaid(payerType: payerType);
@@ -56,6 +63,9 @@ class NewOrder {
       amount: json["amount"] == null ? "" : json["amount"],
       payerType: json["payer_type"]?.toString(),
       paymentLabel: json["payment_label"]?.toString(),
+      multiOrder: ["1", "true"].contains(json["multi_order"]?.toString()),
+      activeParcels: int.tryParse(json["active_parcels"]?.toString() ?? "") ?? 0,
+      extraKm: double.tryParse(json["extra_km"]?.toString() ?? ""),
       total: json["total"].toString(),
       tip: json["tip"]?.toString(),
       earthDistance:
@@ -127,6 +137,9 @@ class NewOrder {
     "amount": amount,
     "payer_type": payerType,
     "payment_label": paymentLabel,
+    "multi_order": multiOrder ? "1" : "0",
+    "active_parcels": activeParcels.toString(),
+    "extra_km": extraKm?.toString(),
     "total": total,
     "tip": tip,
     "earth_distance": earthDistance,

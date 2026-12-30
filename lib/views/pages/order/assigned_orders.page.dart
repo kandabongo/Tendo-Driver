@@ -10,6 +10,7 @@ import 'package:pull_to_refresh_flutter3/pull_to_refresh_flutter3.dart';
 import 'package:stacked/stacked.dart';
 import 'package:velocity_x/velocity_x.dart';
 import 'widgets/online_offline.fab.dart';
+import 'package:fuodz/widgets/sendit/sendit_route_card.dart';
 
 class AssignedOrdersPage extends StatefulWidget {
   const AssignedOrdersPage({Key? key}) : super(key: key);
@@ -39,6 +40,12 @@ class _AssignedOrdersPageState extends State<AssignedOrdersPage>
                 onRefresh: vm.fetchOrders,
                 child: SingleChildScrollView(
                   child: VStack([
+                    // SendIt multi-order: optimised route across active parcels
+                    if (vm.senditRoute?.showCard ?? false)
+                      SendItRouteCard(
+                        route: vm.senditRoute!,
+                        onStopPressed: vm.openStop,
+                      ).px(Sizes.paddingSizeDefault).pOnly(top: Sizes.paddingSizeDefault),
                     //orders
                     CustomListView(
                       isLoading: vm.isBusy,
