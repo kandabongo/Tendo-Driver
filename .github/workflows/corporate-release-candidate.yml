@@ -1,11 +1,11 @@
 name: SendIt multi-order release candidate - signed AAB (DRAFT, not published)
-# Builds the verified Corporate release commit e2828b9d1c0539ada5cd2971833b05214057f006 with the repository's
+# Builds the verified SendIt multi-order release commit e2828b9d1c0539ada5cd2971833b05214057f006 with the repository's
 # existing release-signing secrets. Output: signed AAB + APK attached to a
 # DRAFT GitHub release (repository collaborators only). Nothing is sent to
 # Google Play. Triggered only by pushes to this ci/ branch.
 on:
   push:
-    branches: [ "ci/corporate-release-driver" ]
+    branches: [ "ci/sendit-release-driver" ]
 permissions:
   contents: write
 jobs:
