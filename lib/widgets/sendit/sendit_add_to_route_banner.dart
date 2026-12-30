@@ -1,3 +1,4 @@
+import 'package:fuodz/extensions/dynamic.dart';
 import 'package:flutter/material.dart';
 import 'package:fuodz/models/new_order.dart';
 import 'package:localize_and_translate/localize_and_translate.dart';
