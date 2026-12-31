@@ -166,6 +166,90 @@ class RegisterPage extends StatelessWidget {
                         onChanged: vm.onSelectedDriverType,
                       ),
 
+                      // SendIt courier vehicle (delivery drivers): Motorbike, Bicycle or Car/van
+                      CustomVisibilty(
+                        visible: vm.selectedDriverType == "regular",
+                        child: VStack([
+                          UiSpacer.divider().py8(),
+                          "Courier Vehicle".tr().text.semiBold.xl.make().py12(),
+                          FormBuilderDropdown<String>(
+                            name: 'courier_category',
+                            decoration: inputDec.copyWith(
+                              labelText: "Vehicle Category".tr(),
+                              hintText: 'Select your vehicle'.tr(),
+                            ),
+                            validator: CustomFormBuilderValidator.required,
+                            items: RegisterViewModel.courierCategories.entries
+                                .map(
+                                  (e) => DropdownMenuItem<String>(
+                                    value: e.key,
+                                    child: e.value.tr().text.make(),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: vm.onCourierCategorySelected,
+                          ),
+                          // Motorbike and Car/van: plate, make, model, licence
+                          if (vm.needsPlateAndLicence) ...[
+                            FormBuilderTextField(
+                              name: "reg_no",
+                              validator: CustomFormBuilderValidator.required,
+                              decoration: inputDec.copyWith(labelText: "Registration Number (Number Plate)".tr()),
+                            ).pOnly(top: 20),
+                            FormBuilderTextField(
+                              name: "make",
+                              decoration: inputDec.copyWith(labelText: "Make (e.g. Honda)".tr()),
+                            ).pOnly(top: 20),
+                            FormBuilderTextField(
+                              name: "model",
+                              decoration: inputDec.copyWith(labelText: "Model".tr()),
+                            ).pOnly(top: 20),
+                            FormBuilderTextField(
+                              name: "licence_no",
+                              validator: CustomFormBuilderValidator.required,
+                              decoration: inputDec.copyWith(labelText: "Driving Licence Number".tr()),
+                            ).pOnly(top: 20),
+                            FormBuilderDateTimePicker(
+                              name: "licence_expiry",
+                              inputType: InputType.date,
+                              firstDate: DateTime.now().add(const Duration(days: 1)),
+                              lastDate: DateTime.now().add(const Duration(days: 365 * 15)),
+                              validator: (value) => value == null ? "Licence expiry date is required".tr() : null,
+                              decoration: inputDec.copyWith(labelText: "Licence Expiry Date".tr()),
+                            ).pOnly(top: 20),
+                          ],
+                          // Bicycle: description and national ID
+                          if (vm.selectedCourierCategory == "bicycle") ...[
+                            FormBuilderTextField(
+                              name: "description",
+                              decoration: inputDec.copyWith(labelText: "Bicycle Description (e.g. mountain bike with carrier)".tr()),
+                            ).pOnly(top: 20),
+                            FormBuilderTextField(
+                              name: "id_number",
+                              validator: CustomFormBuilderValidator.required,
+                              decoration: inputDec.copyWith(labelText: "National ID (NRC) Number".tr()),
+                            ).pOnly(top: 20),
+                          ],
+                          if (vm.selectedCourierCategory != null)
+                            FormBuilderTextField(
+                              name: "color",
+                              validator: CustomFormBuilderValidator.required,
+                              decoration: inputDec.copyWith(labelText: "Color".tr()),
+                            ).pOnly(top: 20),
+                          if (vm.selectedCourierCategory != null)
+                            (vm.selectedCourierCategory == "bicycle"
+                                    ? "Upload a photo of your NRC and of your bicycle in Documents below."
+                                    : "Upload your driving licence, NRC and vehicle registration in Documents below.")
+                                .tr()
+                                .text
+                                .sm
+                                .gray600
+                                .make()
+                                .pOnly(top: 12),
+                          10.heightBox,
+                        ]),
+                      ),
+
                       //vehicle details
                       CustomVisibilty(
                         visible: vm.selectedDriverType == "taxi",

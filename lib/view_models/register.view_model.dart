@@ -22,6 +22,13 @@ class RegisterViewModel extends MyBaseViewModel with QrcodeScannerTrait {
   List<String> types = ["Regular", "Taxi"];
   List<VehicleType> vehicleTypes = [];
   String selectedDriverType = "regular";
+  // SendIt courier vehicle category (delivery drivers only). Values match the server's courier categories.
+  static const Map<String, String> courierCategories = {
+    "motorbike": "Motorbike",
+    "bicycle": "Bicycle",
+    "car_van": "Car or van",
+  };
+  String? selectedCourierCategory;
   List<CarMake> carMakes = [];
   List<CarModel> carModels = [];
   CarMake? selectedCarMake;
@@ -69,6 +76,14 @@ class RegisterViewModel extends MyBaseViewModel with QrcodeScannerTrait {
     selectedDriverType = value ?? "regular";
     notifyListeners();
   }
+
+  void onCourierCategorySelected(String? value) {
+    selectedCourierCategory = value;
+    notifyListeners();
+  }
+
+  bool get needsPlateAndLicence =>
+      selectedCourierCategory == "motorbike" || selectedCourierCategory == "car_van";
 
   onCarMakeSelected(dynamic value) {
     if (!(value is CarMake)) {
@@ -137,6 +152,16 @@ class RegisterViewModel extends MyBaseViewModel with QrcodeScannerTrait {
 
       final values = {...mValues, ...carData};
       Map<String, dynamic> params = Map.from(values);
+      // Licence expiry is sent as YYYY-MM-DD.
+      final expiry = params["licence_expiry"];
+      if (expiry is DateTime) {
+        params["licence_expiry"] =
+            "${expiry.year.toString().padLeft(4, '0')}-${expiry.month.toString().padLeft(2, '0')}-${expiry.day.toString().padLeft(2, '0')}";
+      }
+      // Taxi drivers never send a courier category.
+      if (selectedDriverType == "taxi") {
+        params.remove("courier_category");
+      }
       String phone = params['phone'].toString().telFormat();
       params["phone"] = "+${selectedCountry.phoneCode}${phone}";
       accountPhoneNumber = params["phone"];
