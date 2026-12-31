@@ -36,6 +36,8 @@ class Api {
   static const orders = "/orders";
   // SendIt multi-order: optimised route of the courier's active parcels
   static const senditRoute = "/driver/sendit/route";
+  // SendIt courier vehicle: approval status (pending / approved / rejected / suspended / revoked)
+  static const courierVehicle = "/driver/courier-vehicle";
   static const orderStopVerification = "/package/order/stop/verify";
   static const chat = "/chat/notification";
 

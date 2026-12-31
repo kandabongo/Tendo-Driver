@@ -226,8 +226,10 @@ class RegisterPage extends StatelessWidget {
                             ).pOnly(top: 20),
                             FormBuilderTextField(
                               name: "id_number",
-                              validator: CustomFormBuilderValidator.required,
-                              decoration: inputDec.copyWith(labelText: "National ID (NRC) Number".tr()),
+                              validator: (value) => RegExp(r'^\d{6}/\d{2}/\d$').hasMatch((value ?? "").trim())
+                                  ? null
+                                  : "Enter your NRC number in the format 123456/78/9".tr(),
+                              decoration: inputDec.copyWith(labelText: "National ID (NRC) Number".tr(), hintText: "123456/78/9"),
                             ).pOnly(top: 20),
                           ],
                           if (vm.selectedCourierCategory != null)
@@ -238,8 +240,8 @@ class RegisterPage extends StatelessWidget {
                             ).pOnly(top: 20),
                           if (vm.selectedCourierCategory != null)
                             (vm.selectedCourierCategory == "bicycle"
-                                    ? "Upload a photo of your NRC and of your bicycle in Documents below."
-                                    : "Upload your driving licence, NRC and vehicle registration in Documents below.")
+                                    ? "Upload a photo of your NRC in Documents below (required). When all details are valid, your account is approved straight away."
+                                    : "Upload your driving licence and your NRC or vehicle registration in Documents below (at least 2, required). When all details are valid, your account is approved straight away.")
                                 .tr()
                                 .text
                                 .sm

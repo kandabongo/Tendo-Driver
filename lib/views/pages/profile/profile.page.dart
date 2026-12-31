@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:fuodz/constants/app_ui_settings.dart';
 import 'package:fuodz/constants/sizes.dart';
 import 'package:fuodz/view_models/profile.vm.dart';
+import 'package:fuodz/views/pages/courier/courier_status.page.dart';
 import 'package:fuodz/views/pages/profile/finance.page.dart';
 import 'package:fuodz/views/pages/profile/legal.page.dart';
 import 'package:fuodz/views/pages/profile/support.page.dart';
@@ -76,6 +77,15 @@ class ProfilePage extends StatelessWidget {
                         title: "Vehicle Details".tr(),
                         onPressed: () {
                           context.nextPage(VehiclesPage());
+                        },
+                      ),
+                    // SendIt couriers (Motorbike, Bicycle, Car/van): approval status and admin reason
+                    if (!model.currentUser.isTaxiDriver)
+                      MenuItem(
+                        prefix: HugeIcon(icon: HugeIcons.strokeRoundedShield01),
+                        title: "Courier Approval Status".tr(),
+                        onPressed: () {
+                          context.nextPage(CourierStatusPage());
                         },
                       ),
                     MenuItem(

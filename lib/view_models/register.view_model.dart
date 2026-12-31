@@ -82,6 +82,10 @@ class RegisterViewModel extends MyBaseViewModel with QrcodeScannerTrait {
     notifyListeners();
   }
 
+  /// Documents the server requires before it will approve a courier automatically.
+  int get requiredCourierDocuments =>
+      selectedCourierCategory == null ? 0 : (selectedCourierCategory == "bicycle" ? 1 : 2);
+
   bool get needsPlateAndLicence =>
       selectedCourierCategory == "motorbike" || selectedCourierCategory == "car_van";
 
@@ -144,6 +148,17 @@ class RegisterViewModel extends MyBaseViewModel with QrcodeScannerTrait {
   void processRegister() async {
     // Validate returns true if the form is valid, otherwise false.
     if (formBuilderKey.currentState!.saveAndValidate()) {
+      // Courier registrations are approved automatically only with the required documents; check before the OTP.
+      if (selectedDriverType == "regular" &&
+          selectedDocuments.length < requiredCourierDocuments) {
+        AlertService.error(
+          title: "Documents required".tr(),
+          text: selectedCourierCategory == "bicycle"
+              ? "Upload a photo of your NRC.".tr()
+              : "Upload at least 2 documents: your driving licence and your NRC or vehicle registration.".tr(),
+        );
+        return;
+      }
       Map<String, dynamic> mValues = formBuilderKey.currentState!.value;
       final carData = {
         "car_make_id": selectedCarMake?.id,
